@@ -33,9 +33,11 @@ router.post("/events", async (req, res) => {
   });
 
   try {
-    // FIXME: this should be awaited once we tighten pipeline consistency.
-    eventDoc.save();
+    // Fix: was missing await — event could fail to save but we'd still tell the caller it worked
+    await eventDoc.save();
 
+    // Run pipeline in background so the webhook responds fast.
+    // If it fails, we log it but don't block the response.
     processEvent(eventDoc).catch((error) => {
       console.error("[webhook] pipeline failed", {
         eventId: eventDoc.sourceEventId,

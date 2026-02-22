@@ -20,6 +20,14 @@ npm run dev:sim
 - API: `http://localhost:4000`
 - Client: `http://localhost:3001`
 
+## Run tests
+
+```bash
+npm test
+```
+
+Runs 26 server-side tests (pipeline, webhooks, rules) using Vitest. Tests use the Docker MongoDB instance (a separate `ara_assessment_test` database), so make sure `docker compose up -d` is running first.
+
 ## Existing behavior (incomplete)
 
 - Receives incoming webhook events

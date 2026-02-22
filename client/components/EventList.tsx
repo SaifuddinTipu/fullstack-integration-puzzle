@@ -34,7 +34,7 @@ export default function EventList({ events }: EventListProps) {
         </Typography>
       </Stack>
 
-      <List sx={{ mt: 1 }}>
+      <List sx={{ mt: 1, maxHeight: 500, overflow: "auto" }}>
         {events.length === 0 ? (
           <ListItem>
             <ListItemText primary="No events yet" secondary="Run simulator to generate events" />

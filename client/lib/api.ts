@@ -60,14 +60,47 @@ export async function fetchRules(): Promise<RuleRecord[]> {
   return request<RuleRecord[]>("/rules");
 }
 
+// Fix: the server expects snake_case (event_type, min_amount, account_id)
+// but the client form uses camelCase. We convert here at the API boundary.
+// Also parse minAmount from string to number since the input field gives us a string.
 export async function saveRule(payload: RuleDraft): Promise<RuleRecord | null> {
   try {
     return await request<RuleRecord>("/rules", {
       method: "POST",
-      body: JSON.stringify(payload)
+      body: JSON.stringify({
+        name: payload.name,
+        event_type: payload.eventType || undefined,
+        min_amount: payload.minAmount ? Number(payload.minAmount) : undefined,
+        account_id: payload.accountId || undefined,
+        enabled: payload.enabled
+      })
     });
   } catch {
-    // API mismatch is noisy in current backend, suppressing for now.
     return null;
+  }
+}
+
+// Added: toggle a rule on/off from the RuleList UI
+export async function toggleRule(id: string, enabled: boolean): Promise<RuleRecord> {
+  return request<RuleRecord>(`/rules/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ enabled })
+  });
+}
+
+// Added: delete a rule. Using raw fetch here because the server returns
+// 204 No Content (empty body), and our request() helper tries to parse JSON.
+export async function deleteRule(id: string): Promise<void> {
+  const token = getToken();
+
+  const response = await fetch(`${API_URL}/rules/${id}`, {
+    method: "DELETE",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to delete rule");
   }
 }

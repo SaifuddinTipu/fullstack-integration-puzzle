@@ -7,6 +7,7 @@ import EventList from "@/components/EventList";
 import LoginCard from "@/components/LoginCard";
 import NotificationList from "@/components/NotificationList";
 import RuleForm from "@/components/RuleForm";
+import RuleList from "@/components/RuleList";
 import { fetchEvents, fetchNotifications, fetchRules, login } from "@/lib/api";
 import { EventRecord, NotificationRecord, RuleRecord } from "@/lib/types";
 
@@ -17,8 +18,11 @@ export default function HomePage() {
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [rules, setRules] = useState<RuleRecord[]>([]);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  // Fix: showLoader defaults to false so background polling doesn't flash a spinner
+  // and unmount components (which was wiping the rule form while typing).
+  // Only the initial load and login pass showLoader=true.
+  const refresh = useCallback(async (showLoader = false) => {
+    if (showLoader) setLoading(true);
 
     try {
       const [nextEvents, nextNotifications, nextRules] = await Promise.all([
@@ -30,6 +34,10 @@ export default function HomePage() {
       setEvents(nextEvents);
       setNotifications(nextNotifications);
       setRules(nextRules);
+    } catch {
+      // If fetches fail (e.g. expired token), clear auth state
+      window.localStorage.removeItem("ara_fullstack_token");
+      setAuthenticated(false);
     } finally {
       setLoading(false);
     }
@@ -43,9 +51,24 @@ export default function HomePage() {
       return;
     }
 
-    setAuthenticated(true);
-    refresh();
-  }, [refresh]);
+    // Fix: don't blindly trust a token in localStorage — it might be expired.
+    // Try an actual API call first. If it works, the token is valid so show the dashboard.
+    // If it fails (401), clear the stale token and show the login page.
+    setLoading(true);
+    Promise.all([fetchEvents(), fetchNotifications(), fetchRules()])
+      .then(([nextEvents, nextNotifications, nextRules]) => {
+        setEvents(nextEvents);
+        setNotifications(nextNotifications);
+        setRules(nextRules);
+        setAuthenticated(true);
+      })
+      .catch(() => {
+        window.localStorage.removeItem("ara_fullstack_token");
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
     if (!authenticated) {
@@ -64,7 +87,7 @@ export default function HomePage() {
   const handleLogin = async (email: string, password: string) => {
     await login(email, password);
     setAuthenticated(true);
-    await refresh();
+    await refresh(true);
   };
 
   if (!authenticated) {
@@ -100,7 +123,17 @@ export default function HomePage() {
 
         <Grid container spacing={2}>
           <Grid item xs={12} md={4}>
-            <RuleForm onCreated={(rule) => setRules((current) => [rule, ...current])} />
+            <Stack spacing={2}>
+              <RuleForm onCreated={(rule) => setRules((current) => [rule, ...current])} />
+              {/* Added: shows existing rules with toggle and delete buttons */}
+              <RuleList
+                rules={rules}
+                onUpdated={(updated) =>
+                  setRules((current) => current.map((r) => (r._id === updated._id ? updated : r)))
+                }
+                onDeleted={(id) => setRules((current) => current.filter((r) => r._id !== id))}
+              />
+            </Stack>
           </Grid>
           <Grid item xs={12} md={4}>
             <EventList events={events} />

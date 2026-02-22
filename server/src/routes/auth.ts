@@ -32,33 +32,37 @@ router.post("/login", async (req, res) => {
     return;
   }
 
-  const user = await UserModel.findOne({ email: email.toLowerCase() });
+  try {
+    const user = await UserModel.findOne({ email: email.toLowerCase() });
 
-  if (!user) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-
-  const isValid = await bcrypt.compare(password, user.passwordHash);
-
-  if (!isValid) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-
-  const token = jwt.sign({ email: user.email }, env.jwtSecret, {
-    subject: user.id,
-    expiresIn: env.jwtExpiresIn
-  });
-
-  res.json({
-    token,
-    user: {
-      id: user.id,
-      email: user.email,
-      role: user.role
+    if (!user) {
+      res.status(401).json({ error: "Invalid credentials" });
+      return;
     }
-  });
+
+    const isValid = await bcrypt.compare(password, user.passwordHash);
+
+    if (!isValid) {
+      res.status(401).json({ error: "Invalid credentials" });
+      return;
+    }
+
+    const token = jwt.sign({ email: user.email }, env.jwtSecret, {
+      subject: user.id,
+      expiresIn: env.jwtExpiresIn
+    });
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: "login failed" });
+  }
 });
 
 export default router;

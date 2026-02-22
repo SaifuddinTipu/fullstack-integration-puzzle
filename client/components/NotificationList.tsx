@@ -33,7 +33,7 @@ export default function NotificationList({ notifications }: NotificationListProp
         </Typography>
       </Stack>
 
-      <List sx={{ mt: 1 }}>
+      <List sx={{ mt: 1, maxHeight: 500, overflow: "auto" }}>
         {notifications.length === 0 ? (
           <ListItem>
             <ListItemText primary="No notifications yet" secondary="Check rules and event pipeline" />
